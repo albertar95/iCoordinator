@@ -40,6 +40,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.icoordinator.R
 import com.icoordinator.accounting.AccountingFormat
 import com.icoordinator.domain.PersianCalendar
+import com.icoordinator.domain.WeekUtils
 import com.icoordinator.personal.RecordEntity
 import com.icoordinator.personal.RecordMath
 import com.icoordinator.ui.components.AppTextField
@@ -215,10 +216,12 @@ private fun RecordCard(record: RecordEntity, onClick: () -> Unit, onEdit: () -> 
     }
 }
 
-/** تاریخ شمسی (با ارقام فارسی) از زمان ذخیره‌شده؛ updatedAt فقط با تغییر مقدار فعلی عوض می‌شود. */
+/** تاریخ شمسی و ساعت (با ارقام فارسی) از زمان ذخیره‌شده؛ updatedAt فقط با تغییر مقدار فعلی عوض می‌شود. */
 private fun changeDateText(millis: Long): String {
-    val date = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
-    return AccountingFormat.digits(PersianCalendar.format(date))
+    val dateTime = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+    val date = PersianCalendar.format(dateTime.toLocalDate())
+    val time = dateTime.format(WeekUtils.TIME_FMT)
+    return AccountingFormat.digits("$date، ساعت $time")
 }
 
 /**

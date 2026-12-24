@@ -127,6 +127,13 @@ class BackupManager(private val app: ICoordinatorApp) {
                     null,
                 ).use { it.count }
                 if (tables != 6) return invalid
+                if (version >= 8) {
+                    val hasGroups = db.rawQuery(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name = 'routine_groups'",
+                        null,
+                    ).use { it.count } == 1
+                    if (!hasGroups) return invalid
+                }
             }
         } catch (e: Exception) {
             return invalid
@@ -142,7 +149,7 @@ class BackupManager(private val app: ICoordinatorApp) {
         private const val KEY_RESCHEDULE = "reschedule_after_restore"
         private const val SQLITE_HEADER = "SQLite format 3\u0000"
         private const val MIN_VERSION = 5
-        private const val MAX_VERSION = 7
+        private const val MAX_VERSION = 8
 
         /** برنامه را دوباره باز می‌کند و پردازش فعلی را می‌بندد. */
         fun restartApp(activity: Activity) {

@@ -10,6 +10,7 @@ import com.icoordinator.data.entity.GoalEntity
 import com.icoordinator.data.entity.ProjectEntity
 import com.icoordinator.data.entity.RoutineCompletionEntity
 import com.icoordinator.data.entity.RoutineEntity
+import com.icoordinator.data.entity.RoutineGroupEntity
 import com.icoordinator.data.entity.TaskEntity
 import com.icoordinator.data.entity.WeeklyReportEntity
 
@@ -20,9 +21,10 @@ import com.icoordinator.data.entity.WeeklyReportEntity
         TaskEntity::class,
         RoutineEntity::class,
         RoutineCompletionEntity::class,
+        RoutineGroupEntity::class,
         WeeklyReportEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

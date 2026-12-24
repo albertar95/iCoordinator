@@ -589,7 +589,12 @@ fun AppTextField(
 
 /** Shared delete confirmation: Dialog + Surface (32 dp corners, 330 dp wide), 32% scrim, cancel (outlined) and delete (error) buttons. */
 @Composable
-fun ConfirmDeleteDialog(itemName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun ConfirmDeleteDialog(
+    itemName: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    message: String = "این کار قابل برگشت نیست.",
+) {
     Dialog(onDismissRequest = onDismiss) {
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
@@ -623,7 +628,7 @@ fun ConfirmDeleteDialog(itemName: String, onConfirm: () -> Unit, onDismiss: () -
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "این کار قابل برگشت نیست.",
+                    text = message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
