@@ -33,6 +33,20 @@ object Migrations {
         "ALTER TABLE `routines` ADD COLUMN `alarmOffsetMinutes` INTEGER DEFAULT 0",
     )
 
+    val SQL_7_8: List<String> = listOf(
+        "CREATE TABLE IF NOT EXISTS `routine_groups` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL)",
+        "ALTER TABLE `routines` ADD COLUMN `groupId` INTEGER",
+        "ALTER TABLE `routines` ADD COLUMN `sortOrder` INTEGER NOT NULL DEFAULT 0",
+        // ترتیب فعلی (زمان ساخت) حفظ می‌شود
+        "UPDATE `routines` SET `sortOrder` = (SELECT COUNT(*) FROM `routines` AS r WHERE r.`createdAt` < `routines`.`createdAt` OR (r.`createdAt` = `routines`.`createdAt` AND r.`id` < `routines`.`id`))",
+    )
+
+    val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            SQL_7_8.forEach { db.execSQL(it) }
+        }
+    }
+
     /** ids of the given (id, title) rows in Persian alphabetical order of title, ties by id. */
     fun projectOrder(rows: List<Pair<Long, String>>): List<Long> =
         rows.sortedWith(

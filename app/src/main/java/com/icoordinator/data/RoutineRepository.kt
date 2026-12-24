@@ -4,6 +4,8 @@ import com.icoordinator.alarm.TaskAlarmScheduler
 import com.icoordinator.data.dao.RoutineDao
 import com.icoordinator.data.entity.RoutineCompletionEntity
 import com.icoordinator.data.entity.RoutineEntity
+import com.icoordinator.data.entity.RoutineGroupEntity
+import com.icoordinator.domain.RoutineSection
 import com.icoordinator.domain.RoutineUtils
 import com.icoordinator.domain.WeekUtils
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +21,19 @@ class RoutineRepository(
 
     fun observeRoutines(): Flow<List<RoutineEntity>> = dao.observeRoutines()
 
+    fun observeGroups(): Flow<List<RoutineGroupEntity>> = dao.observeGroups()
+
+    suspend fun addGroup(title: String) {
+        val sortOrder = (dao.maxGroupSortOrder() ?: -1) + 1
+        dao.insertGroup(RoutineGroupEntity(title = title.trim(), sortOrder = sortOrder))
+    }
+
+    suspend fun renameGroup(id: Long, title: String) = dao.renameGroup(id, title.trim())
+
+    suspend fun deleteGroup(id: Long) = dao.deleteGroup(id)
+
+    suspend fun saveArrangement(sections: List<RoutineSection>) = dao.saveArrangement(sections)
+
     /** انجام‌های روتین در بازه‌ی [from, to) */
     fun observeCompletions(from: LocalDate, to: LocalDate): Flow<List<RoutineCompletionEntity>> =
         dao.observeCompletions(from.toEpochDay(), to.toEpochDay())
@@ -30,6 +45,7 @@ class RoutineRepository(
         startDate: LocalDate,
         endDate: LocalDate?,
         alarmOffset: Int? = 0,
+        groupId: Long? = null,
     ) {
         val cleanTitle = title.trim()
         val id = dao.insertRoutine(
@@ -40,6 +56,8 @@ class RoutineRepository(
                 startDay = startDate.toEpochDay(),
                 endDay = endDate?.toEpochDay(),
                 alarmOffsetMinutes = alarmOffset,
+                groupId = groupId,
+                sortOrder = nextSortOrder(groupId),
             ),
         )
         scheduleAlarms(id, cleanTitle, days, time, startDate, endDate, alarmOffset)
@@ -54,8 +72,11 @@ class RoutineRepository(
         startDate: LocalDate,
         endDate: LocalDate?,
         alarmOffset: Int? = routine.alarmOffsetMinutes,
+        groupId: Long? = routine.groupId,
     ) {
         val cleanTitle = title.trim()
+        // با عوض شدن گروه، روتین به انتهای گروه جدید می‌رود
+        val sortOrder = if (groupId == routine.groupId) routine.sortOrder else nextSortOrder(groupId)
         alarms.cancelRoutine(routine.id)
         dao.updateRoutine(
             routine.copy(
@@ -65,10 +86,14 @@ class RoutineRepository(
                 startDay = startDate.toEpochDay(),
                 endDay = endDate?.toEpochDay(),
                 alarmOffsetMinutes = alarmOffset,
+                groupId = groupId,
+                sortOrder = sortOrder,
             ),
         )
         scheduleAlarms(routine.id, cleanTitle, days, time, startDate, endDate, alarmOffset)
     }
+
+    private suspend fun nextSortOrder(groupId: Long?): Int = (dao.maxRoutineSortOrder(groupId) ?: -1) + 1
 
     suspend fun deleteRoutine(routine: RoutineEntity) {
         alarms.cancelRoutine(routine.id)

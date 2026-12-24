@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.icoordinator.data.RoutineRepository
 import com.icoordinator.data.entity.RoutineEntity
+import com.icoordinator.data.entity.RoutineGroupEntity
+import com.icoordinator.domain.RoutineSection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +20,27 @@ class RoutinesViewModel(private val repo: RoutineRepository) : ViewModel() {
 
     val routines: StateFlow<List<RoutineEntity>> = repo.observeRoutines()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val groups: StateFlow<List<RoutineGroupEntity>> = repo.observeGroups()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun addGroup(title: String) {
+        if (title.isBlank()) return
+        viewModelScope.launch { repo.addGroup(title) }
+    }
+
+    fun renameGroup(id: Long, title: String) {
+        if (title.isBlank()) return
+        viewModelScope.launch { repo.renameGroup(id, title) }
+    }
+
+    fun deleteGroup(id: Long) {
+        viewModelScope.launch { repo.deleteGroup(id) }
+    }
+
+    fun saveArrangement(sections: List<RoutineSection>) {
+        viewModelScope.launch { repo.saveArrangement(sections) }
+    }
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -38,11 +61,12 @@ class RoutinesViewModel(private val repo: RoutineRepository) : ViewModel() {
         startDate: LocalDate,
         endDate: LocalDate?,
         alarmOffset: Int?,
+        groupId: Long?,
     ): Boolean {
         val message = validate(title, days, startDate, endDate)
         _error.value = message
         if (message != null) return false
-        viewModelScope.launch { repo.addRoutine(title, days, time, startDate, endDate, alarmOffset) }
+        viewModelScope.launch { repo.addRoutine(title, days, time, startDate, endDate, alarmOffset, groupId) }
         return true
     }
 
@@ -55,11 +79,14 @@ class RoutinesViewModel(private val repo: RoutineRepository) : ViewModel() {
         startDate: LocalDate,
         endDate: LocalDate?,
         alarmOffset: Int?,
+        groupId: Long?,
     ): Boolean {
         val message = validate(title, days, startDate, endDate)
         _error.value = message
         if (message != null) return false
-        viewModelScope.launch { repo.updateRoutine(routine, title, days, time, startDate, endDate, alarmOffset) }
+        viewModelScope.launch {
+            repo.updateRoutine(routine, title, days, time, startDate, endDate, alarmOffset, groupId)
+        }
         return true
     }
 

@@ -3,13 +3,11 @@ package com.icoordinator.ui.routines
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,6 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.icoordinator.ICoordinatorApp
 import com.icoordinator.R
 import com.icoordinator.data.entity.RoutineEntity
+import com.icoordinator.data.entity.RoutineGroupEntity
 import com.icoordinator.domain.ALARM_OPTIONS
 import com.icoordinator.domain.AlarmOption
 import com.icoordinator.domain.RoutineUtils
@@ -36,14 +36,10 @@ import com.icoordinator.domain.WeekUtils
 import com.icoordinator.ui.components.AppTextField
 import com.icoordinator.ui.components.ConfirmDeleteDialog
 import com.icoordinator.ui.components.DateField
-import com.icoordinator.ui.components.DeleteIconButton
 import com.icoordinator.ui.components.EmptyState
-import com.icoordinator.ui.components.IconCircle
 import com.icoordinator.ui.components.PageHeader
 import com.icoordinator.ui.components.PillButton
-import com.icoordinator.ui.components.PillRow
 import com.icoordinator.ui.components.ShamsiDatePickerDialog
-import com.icoordinator.ui.components.TagText
 import com.icoordinator.ui.components.TimeField
 import com.icoordinator.ui.components.TimePickerDialog24
 import java.time.DayOfWeek
@@ -64,28 +60,43 @@ fun RoutinesScreen() {
         RoutinesViewModel(ICoordinatorApp.instance.routineRepository)
     }
     val routines by vm.routines.collectAsStateWithLifecycle()
+    val groups by vm.groups.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
     var routineToEdit by remember { mutableStateOf<RoutineEntity?>(null) }
     var routineToDelete by remember { mutableStateOf<RoutineEntity?>(null) }
+    var showAddGroup by remember { mutableStateOf(false) }
+    var groupToRename by remember { mutableStateOf<RoutineGroupEntity?>(null) }
+    var groupToDelete by remember { mutableStateOf<RoutineGroupEntity?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        if (routines.isEmpty()) {
+        if (routines.isEmpty() && groups.isEmpty()) {
             PageHeader(title = "روتین‌ها")
             EmptyState(
                 icon = R.drawable.ic_tb_repeat,
                 title = "هنوز روتینی نداری",
                 message = "با دکمه‌ی «روتین جدید» یک عادت تکرارشونده بساز",
                 action = {
-                    PillButton(
-                        text = "روتین جدید",
-                        onClick = { showAdd = true },
-                        icon = R.drawable.ic_tb_plus,
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        PillButton(
+                            text = "روتین جدید",
+                            onClick = { showAdd = true },
+                            icon = R.drawable.ic_tb_plus,
+                        )
+                        PillButton(
+                            text = "گروه جدید",
+                            onClick = { showAddGroup = true },
+                            icon = R.drawable.ic_tb_folder_plus,
+                            outlined = true,
+                        )
+                    }
                 },
             )
         } else {
@@ -95,42 +106,19 @@ fun RoutinesScreen() {
                 actionDescription = "روتین جدید",
                 onAction = { showAdd = true },
             )
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(routines, key = { it.id }) { routine ->
-                    PillRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            vm.clearError()
-                            routineToEdit = routine
-                        },
-                        leading = { IconCircle(icon = R.drawable.ic_tb_repeat) },
-                        trailing = { DeleteIconButton(onClick = { routineToDelete = routine }) },
-                    ) {
-                        Text(
-                            text = routine.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = "${RoutineUtils.daysLabel(routine.daysMask)} - ${routine.timeOfDay}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                        TagText(
-                            text = "از ${WeekUtils.dateText(LocalDate.ofEpochDay(routine.startDay))}" +
-                                (routine.endDay?.let { " تا ${WeekUtils.dateText(LocalDate.ofEpochDay(it))}" }
-                                    ?: " (بدون پایان)"),
-                            icon = R.drawable.ic_tb_calendar_event,
-                        )
-                    }
-                }
-            }
+            RoutineList(
+                groups = groups,
+                routines = routines,
+                onAddGroup = { showAddGroup = true },
+                onRenameGroup = { groupToRename = it },
+                onDeleteGroup = { groupToDelete = it },
+                onEditRoutine = {
+                    vm.clearError()
+                    routineToEdit = it
+                },
+                onDeleteRoutine = { routineToDelete = it },
+                onArrange = vm::saveArrangement,
+            )
         }
     }
 
@@ -138,6 +126,7 @@ fun RoutinesScreen() {
     if (showAdd || editing != null) {
         RoutineFormDialog(
             initial = editing,
+            groups = groups,
             errorText = error,
             onEdit = { vm.clearError() },
             onDismiss = {
@@ -145,11 +134,11 @@ fun RoutinesScreen() {
                 showAdd = false
                 routineToEdit = null
             },
-            onSave = { title, days, time, start, end, alarmOffset ->
+            onSave = { title, days, time, start, end, alarmOffset, groupId ->
                 val saved = if (editing == null) {
-                    vm.addRoutine(title, days, time, start, end, alarmOffset)
+                    vm.addRoutine(title, days, time, start, end, alarmOffset, groupId)
                 } else {
-                    vm.updateRoutine(editing, title, days, time, start, end, alarmOffset)
+                    vm.updateRoutine(editing, title, days, time, start, end, alarmOffset, groupId)
                 }
                 if (saved) {
                     showAdd = false
@@ -170,15 +159,85 @@ fun RoutinesScreen() {
             onDismiss = { routineToDelete = null },
         )
     }
+
+    if (showAddGroup) {
+        GroupNameDialog(
+            initial = null,
+            onDismiss = { showAddGroup = false },
+            onSave = {
+                vm.addGroup(it)
+                showAddGroup = false
+            },
+        )
+    }
+
+    groupToRename?.let { group ->
+        GroupNameDialog(
+            initial = group.title,
+            onDismiss = { groupToRename = null },
+            onSave = {
+                vm.renameGroup(group.id, it)
+                groupToRename = null
+            },
+        )
+    }
+
+    groupToDelete?.let { group ->
+        ConfirmDeleteDialog(
+            itemName = group.title,
+            message = "روتین‌های این گروه حذف نمی‌شوند و به «بدون گروه» می‌روند.",
+            onConfirm = {
+                vm.deleteGroup(group.id)
+                groupToDelete = null
+            },
+            onDismiss = { groupToDelete = null },
+        )
+    }
+}
+
+@Composable
+private fun GroupNameDialog(initial: String?, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var title by remember { mutableStateOf(initial ?: "") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(32.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text(if (initial == null) "گروه جدید" else "تغییر نام گروه") },
+        text = {
+            AppTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = "نام گروه",
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            PillButton(
+                text = "ذخیره",
+                onClick = { onSave(title) },
+                modifier = Modifier.height(52.dp),
+                enabled = title.isNotBlank(),
+            )
+        },
+        dismissButton = {
+            PillButton(
+                text = "انصراف",
+                onClick = onDismiss,
+                modifier = Modifier.height(52.dp),
+                outlined = true,
+            )
+        },
+    )
 }
 
 @Composable
 private fun RoutineFormDialog(
     initial: RoutineEntity?,
+    groups: List<RoutineGroupEntity>,
     errorText: String?,
     onEdit: () -> Unit,
     onDismiss: () -> Unit,
-    onSave: (String, Set<DayOfWeek>, LocalTime, LocalDate, LocalDate?, Int?) -> Unit,
+    onSave: (String, Set<DayOfWeek>, LocalTime, LocalDate, LocalDate?, Int?, Long?) -> Unit,
 ) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title ?: "") }
     var days by remember(initial?.id) {
@@ -201,6 +260,7 @@ private fun RoutineFormDialog(
             else ALARM_OPTIONS.firstOrNull { it.offsetMinutes == initial.alarmOffsetMinutes } ?: default,
         )
     }
+    var groupId by remember(initial?.id) { mutableStateOf(initial?.groupId) }
     var showStartPicker by remember { mutableStateOf(false) }
     var showEndPicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -224,6 +284,26 @@ private fun RoutineFormDialog(
                     label = "عنوان روتین",
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                if (groups.isNotEmpty()) {
+                    Text("گروه", style = MaterialTheme.typography.bodySmall)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = groupId == null,
+                                onClick = { groupId = null },
+                                label = { Text("بدون گروه") },
+                            )
+                        }
+                        items(groups, key = { it.id }) { group ->
+                            FilterChip(
+                                selected = groupId == group.id,
+                                onClick = { groupId = group.id },
+                                label = { Text(group.title) },
+                            )
+                        }
+                    }
+                }
 
                 Text("روزها", style = MaterialTheme.typography.bodySmall)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -288,7 +368,7 @@ private fun RoutineFormDialog(
         confirmButton = {
             PillButton(
                 text = "ذخیره",
-                onClick = { onSave(title, days, time, startDate, endDate, alarm.offsetMinutes) },
+                onClick = { onSave(title, days, time, startDate, endDate, alarm.offsetMinutes, groupId) },
                 modifier = Modifier.height(52.dp),
             )
         },
